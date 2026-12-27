@@ -1,4 +1,5 @@
-"""Ingest: find documents -> chunk -> embed -> store in Chroma.
+"""Ingest: find documents -> split into sections -> chunk -> add a context header -> embed
+-> store in Chroma.
 
 Run:  uv run python -m basic_rag.ingest
 Rebuilds the collection from scratch every time, so a rerun never leaves stale chunks.
@@ -10,12 +11,13 @@ import chromadb
 from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 
 from basic_rag import config
-from basic_rag.chunking import chunk_text
+from basic_rag.chunking import chunk_text, split_sections
 
 
 def find_documents(sources: list[Path]) -> list[tuple[str, Path]]:
     """Return (label, path) for every .md/.yml/.sql file under the source folders.
-    The label is '<folder name>/<relative path>', used later as the citation."""
+    The label is '<folder name>/<relative path>', used later as the citation.
+    Hidden files (names starting with '.', such as dbt's .user.yml) are skipped."""
     found: list[tuple[str, Path]] = []
     for root in sources:
         if not root.exists():
@@ -25,9 +27,16 @@ def find_documents(sources: list[Path]) -> list[tuple[str, Path]]:
             rel = path.relative_to(root)
             if any(part in config.SKIP_DIRS for part in rel.parts):
                 continue
+            if path.name.startswith("."):
+                continue
             if path.is_file() and path.suffix in config.FILE_TYPES:
                 found.append((f"{root.name}/{rel.as_posix()}", path))
     return found
+
+
+def context_header(label: str, section: str) -> str:
+    """First line of every chunk, so a chunk still says where it came from on its own."""
+    return f"[{label} > {section}]" if section else f"[{label}]"
 
 
 def build_index() -> None:
@@ -47,10 +56,13 @@ def build_index() -> None:
     docs = find_documents(config.kb_sources())
     for label, path in docs:
         text = path.read_text(encoding="utf-8", errors="ignore")
-        for i, chunk in enumerate(chunk_text(text, config.CHUNK_SIZE, config.CHUNK_OVERLAP)):
-            ids.append(f"{label}::{i}")
-            documents.append(chunk)
-            metadatas.append({"source": label, "chunk": i})
+        n = 0
+        for section, body in split_sections(text, path.suffix):
+            for chunk in chunk_text(body, config.CHUNK_SIZE, config.CHUNK_OVERLAP):
+                ids.append(f"{label}::{n}")
+                documents.append(f"{context_header(label, section)}\n{chunk}")
+                metadatas.append({"source": label, "chunk": n, "section": section})
+                n += 1
 
     if not documents:
         raise SystemExit("No documents found. Check KB_SOURCES in .env.")

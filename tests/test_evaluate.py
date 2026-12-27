@@ -1,72 +1,39 @@
-[
-  {
-    "id": "q01",
-    "question": "How is a late delivery defined?",
-    "answerable": true,
-    "expected_sources": ["fct_order_items.sql", "fct_orders.sql", "olist_data_dictionary.md"],
-    "must_include": ["estimated"]
-  },
-  {
-    "id": "q02",
-    "question": "What is the grain of fct_order_items?",
-    "answerable": true,
-    "expected_sources": ["_facts.yml", "fct_order_items.sql", "README.md"],
-    "must_include": ["order_item_id"]
-  },
-  {
-    "id": "q03",
-    "question": "How does fct_orders avoid double counting when it joins items, payments and reviews?",
-    "answerable": true,
-    "expected_sources": ["README.md", "fct_orders.sql"],
-    "must_include": ["per order"]
-  },
-  {
-    "id": "q04",
-    "question": "What columns does fct_orders contain?",
-    "answerable": true,
-    "expected_sources": ["_facts.yml", "fct_orders.sql"],
-    "must_include": ["review_score", "payment_value"]
-  },
-  {
-    "id": "q05",
-    "question": "Which snapshot strategy does snap_sellers use, and why?",
-    "answerable": true,
-    "expected_sources": ["snap_sellers.yml", "README.md"],
-    "must_include": ["check", "updated_at"]
-  },
-  {
-    "id": "q06",
-    "question": "What is customer_unique_id used for?",
-    "answerable": true,
-    "expected_sources": ["olist_data_dictionary.md", "stg_customers.sql", "_staging_models.yml"],
-    "must_include": [["person", "repeat", "real customer"]]
-  },
-  {
-    "id": "q07",
-    "question": "Which payment types appear in the order payments data?",
-    "answerable": true,
-    "expected_sources": ["olist_data_dictionary.md", "_staging_models.yml", "stg_order_payments.sql"],
-    "must_include": ["boleto", "voucher"]
-  },
-  {
-    "id": "q08",
-    "question": "By how much did liquid clustering reduce bytes read in the benchmark?",
-    "answerable": true,
-    "expected_sources": ["README.md", "liquid_clustering.sql"],
-    "must_include": ["95"]
-  },
-  {
-    "id": "q09",
-    "question": "What is the capital of France?",
-    "answerable": false,
-    "expected_sources": [],
-    "must_include": []
-  },
-  {
-    "id": "q10",
-    "question": "What was Olist's total revenue in 2025?",
-    "answerable": false,
-    "expected_sources": [],
-    "must_include": []
-  }
-]
+from basic_rag.ask import NOT_FOUND
+from basic_rag.evaluate import answer_passes, first_relevant_rank, has_fact, load_questions
+
+HITS = [{"source": "contract-first-lakehouse/README.md"}, {"source": "kb/olist_data_dictionary.md"}]
+ANSWERABLE = {"answerable": True, "must_include": ["boleto"]}
+OUT_OF_SCOPE = {"answerable": False, "must_include": []}
+
+
+def test_first_relevant_rank_finds_the_first_match():
+    assert first_relevant_rank(HITS, ["olist_data_dictionary.md"]) == 2
+
+
+def test_first_relevant_rank_is_none_when_missing():
+    assert first_relevant_rank(HITS, ["_facts.yml"]) is None
+
+
+def test_answer_needs_the_fact_and_a_citation():
+    assert answer_passes(ANSWERABLE, "Types include boleto and credit_card [1].")
+    assert not answer_passes(ANSWERABLE, "Types include boleto and credit_card.")  # no citation
+    assert not answer_passes(ANSWERABLE, "Types include credit_card [1].")  # fact missing
+
+
+def test_a_list_of_alternatives_needs_only_one():
+    assert has_fact(["repeat", "same person"], "it links the same person across orders")
+    assert not has_fact(["repeat", "same person"], "it is a key")
+
+
+def test_out_of_scope_must_refuse_exactly():
+    assert answer_passes(OUT_OF_SCOPE, NOT_FOUND)
+    assert not answer_passes(OUT_OF_SCOPE, "Paris [1].")
+
+
+def test_eval_file_is_well_formed():
+    questions = load_questions()
+    assert len(questions) == 10
+    for q in questions:
+        assert {"id", "question", "answerable", "expected_sources", "must_include"} <= q.keys()
+        if q["answerable"]:
+            assert q["expected_sources"] and q["must_include"]

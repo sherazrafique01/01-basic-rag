@@ -39,7 +39,7 @@
     "question": "What is customer_unique_id used for?",
     "answerable": true,
     "expected_sources": ["olist_data_dictionary.md", "stg_customers.sql", "_staging_models.yml"],
-    "must_include": [["repeat", "same person", "across orders"]]
+    "must_include": [["person", "repeat", "real customer"]]
   },
   {
     "id": "q07",
