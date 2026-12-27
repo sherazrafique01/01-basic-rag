@@ -1,0 +1,17 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (lint and auto-fix)
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+      - id: no-anthropic-keys
+        name: block Anthropic API keys
+        entry: 'sk-ant-[A-Za-z0-9_-]{20,}'
+        language: pygrep
