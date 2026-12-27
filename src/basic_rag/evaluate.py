@@ -55,6 +55,7 @@ def main() -> None:
     questions = load_questions()
     answerable = [q for q in questions if q["answerable"]]
     hits_found, reciprocal_ranks, answers_passed = 0, 0.0, 0
+    tokens_in, tokens_out, skipped = 0, 0, 0
 
     for q in questions:
         passed = None
@@ -63,6 +64,9 @@ def main() -> None:
             hits = result["hits"]
             passed = answer_passes(q, result["answer"])
             answers_passed += passed
+            tokens_in += result["input_tokens"]
+            tokens_out += result["output_tokens"]
+            skipped += result["skipped_llm"]
         else:
             hits = search(q["question"])
 
@@ -87,6 +91,7 @@ def main() -> None:
     print(f"\nRetrieval: hit rate @{config.TOP_K} = {hits_found}/{n}, MRR = {mrr:.2f}")
     if args.answers:
         print(f"Answers:   {answers_passed}/{len(questions)} passed")
+        print(f"Cost:      {tokens_in} tokens in, {tokens_out} out; Claude skipped {skipped} times")
 
 
 if __name__ == "__main__":

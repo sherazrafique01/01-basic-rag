@@ -33,12 +33,19 @@ def build_prompt(question: str, hits: list[dict]) -> str:
 
 
 def answer(question: str, k: int = config.TOP_K) -> dict:
+    hits = search(question, k)
+    result = {"answer": NOT_FOUND, "hits": hits, "input_tokens": 0, "output_tokens": 0}
+
+    # Nothing close enough: refuse without paying for a Claude call.
+    if not hits or hits[0]["distance"] > config.MAX_DISTANCE:
+        result["skipped_llm"] = True
+        return result
+
     if not os.getenv("ANTHROPIC_API_KEY"):
         raise SystemExit(
             "ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key."
         )
 
-    hits = search(question, k)
     client = Anthropic()  # reads ANTHROPIC_API_KEY from the environment
     message = client.messages.create(
         model=config.MODEL,
@@ -46,13 +53,11 @@ def answer(question: str, k: int = config.TOP_K) -> dict:
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": build_prompt(question, hits)}],
     )
-    text = "".join(block.text for block in message.content if block.type == "text")
-    return {
-        "answer": text,
-        "hits": hits,
-        "input_tokens": message.usage.input_tokens,
-        "output_tokens": message.usage.output_tokens,
-    }
+    result["answer"] = "".join(block.text for block in message.content if block.type == "text")
+    result["input_tokens"] = message.usage.input_tokens
+    result["output_tokens"] = message.usage.output_tokens
+    result["skipped_llm"] = False
+    return result
 
 
 def main() -> None:
@@ -66,7 +71,10 @@ def main() -> None:
     print("\nSources:")
     for i, hit in enumerate(result["hits"], start=1):
         print(f"  [{i}] {hit['source']}#{hit['chunk']}  (distance {hit['distance']:.3f})")
-    print(f"\nTokens: {result['input_tokens']} in, {result['output_tokens']} out")
+    if result["skipped_llm"]:
+        print(f"\nNo chunk within distance {config.MAX_DISTANCE}: Claude was not called.")
+    else:
+        print(f"\nTokens: {result['input_tokens']} in, {result['output_tokens']} out")
 
 
 if __name__ == "__main__":

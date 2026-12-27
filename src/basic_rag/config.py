@@ -18,6 +18,10 @@ TOP_K = 5
 MODEL = os.getenv("CLAUDE_MODEL", "claude-haiku-5-5")
 MAX_TOKENS = 600  # answers are 2-5 sentences; this caps cost if the model rambles
 
+# If even the closest chunk is farther than this, answer "I don't know" without calling
+# Claude. Calibrated from the eval's top distances (answerable vs out-of-scope questions).
+MAX_DISTANCE = float(os.getenv("MAX_DISTANCE", "0.65"))
+
 # Which files to index, and which folders never to look inside
 FILE_TYPES = {".md", ".yml", ".sql"}
 SKIP_DIRS = {
