@@ -1,0 +1,38 @@
+[project]
+name = "basic-rag"
+version = "0.1.0"
+description = "Warm-up RAG: ask questions about the Olist data and the contract-first-lakehouse dbt project, with cited sources"
+readme = "README.md"
+authors = [
+    { name = "sheraz.rafique01", email = "320246530+sherazrafique01@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.25.0",
+    "chromadb>=1.5.9",
+    "python-dotenv>=1.2.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+link-mode = "copy"
+# tokenizers 1.0 (released 24 Dec 2026) removed Tokenizer.enable_truncation, which
+# Chroma's default embedding function calls. Keep 0.x until Chroma supports 1.0.
+constraint-dependencies = ["tokenizers<1"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

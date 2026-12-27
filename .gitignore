@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets: never commit the real .env (a .env.example template is committed in step 5)
+.env
+
+# Local vector store, rebuilt any time by `python -m basic_rag.ingest`
+.chroma/
